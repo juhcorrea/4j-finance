@@ -1513,6 +1513,7 @@ function render(){
   $('#catatau-launcher').hidden=Store.screen!=='app';MobileShell.sync();
   if(Store.screen!=='app'){$('#modal').close();$('#modal-content').innerHTML='';closeCatatau(false);$('#chat-answer').textContent='';}
   if(render.profile!==Store.profile){closeCatatau(false);state.editId=null;state.familyDraft=false;state.category='Todas';state.search='';Report.set(Report.defaults);render.wasRendered=false;render.profile=Store.profile;}
+  if (Store.user || Store.demo) document.documentElement.removeAttribute('data-home');
   $('#boot').hidden=!Store.loading||Store.screen==='app';$('#auth').hidden=Store.screen!=='auth';$('#app').hidden=Store.screen!=='app';
   if(Store.screen==='auth'){if(Store.error){$('#auth-error').hidden=false;$('#auth-error').textContent=Store.error;}return;}
   if(['pending','provisioning','loading'].includes(Store.screen)){renderAccountGate();return;}
@@ -1540,7 +1541,13 @@ window.addEventListener('finance-update',()=>{
   financeRowsState.scope=scope;financeRowsState.receitas=Store.data.receitas;financeRowsState.despesas=Store.data.despesas;
 });
 window.addEventListener('finance-update',()=>renderUpdates.request());
-window.addEventListener('hashchange',()=>{state.page=location.hash.slice(1)||'inicio';render.wasRendered=false;render();window.scrollTo({top:0});$('#main').focus({preventScroll:true});});
+window.addEventListener('hashchange',()=>{
+  if (document.documentElement.hasAttribute('data-home')) {
+    if (!location.hash || location.hash==='#simuladores') return;
+    document.documentElement.removeAttribute('data-home');
+  }
+  state.page=location.hash.slice(1)||'inicio';render.wasRendered=false;render();window.scrollTo({top:0});$('#main').focus({preventScroll:true});
+});
 document.addEventListener('change',e=>{if(e.target.id==='month-picker'){state.month=e.target.value||Money.today().slice(0,7);Report.set(Report.defaults);Report.refresh();}if(e.target.id==='profile')Store.selectProfile(e.target.value);});
 document.addEventListener('click',e=>{const el=e.target.closest('[data-action]');if(!el)return;handleAction(el.dataset.action,el);});
 function syncAuthTheme(){

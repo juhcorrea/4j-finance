@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const base=path.resolve(__dirname,'..'),pub=path.join(base,'public'),out=path.join(__dirname,'adsense');
+const base=path.resolve(__dirname,'..'),pub=path.join(base,'public'),out=path.join(process.env.FOURJ_QA_OUT||__dirname,'adsense');
 fs.mkdirSync(out,{recursive:true});
 const types={'.html':'text/html;charset=utf-8','.css':'text/css;charset=utf-8','.js':'application/javascript;charset=utf-8','.svg':'image/svg+xml','.webp':'image/webp','.txt':'text/plain;charset=utf-8'};
 const server=http.createServer((req,res)=>{
@@ -37,9 +37,28 @@ const server=http.createServer((req,res)=>{
    assert.match(g.font,/Montserrat/,label+' typeface');
  }
  try{
-  for(const width of [320,390,1440])for(const name of ['conheca','ferramentas','sobre','guia','privacidade','contato']){
+  const publicPages=['conheca','ferramentas','aprender','guia','sobre','contato','privacidade'];
+  for(const width of [320,390,1440])for(const name of publicPages){
     const ctx=await context(width),page=await ctx.newPage();await open(page,name);await fit(page,width,name);
     assert.equal(await page.locator('main h1').count(),1);
+    assert.equal(await page.locator('.site-header .brand').evaluate(a=>a.href),origin+'/');
+    for(const selector of ['.main-nav','.footer-nav']){
+      const links=await page.locator(selector+' a').evaluateAll(els=>els.map(a=>{
+        const rect=a.getBoundingClientRect();
+        return {href:a.href,current:a.getAttribute('aria-current'),height:rect.height,inside:rect.left>=-1&&rect.right<=innerWidth+1&&rect.width>0};
+      }));
+      assert.ok(links.every(a=>a.inside&&a.height>=44),name+' '+selector+' touch targets at '+width);
+      assert.deepEqual(links.map(a=>a.href.replace(/\.html$/, '')),selector==='.main-nav'
+        ? [...publicPages.slice(0,-1).map(p=>origin+'/'+p),origin+'/?entrar=1']
+        : publicPages.map(p=>origin+'/'+p),name+' '+selector+' destinations');
+      assert.deepEqual(links.filter(a=>a.current==='page').map(a=>a.href.replace(/\.html$/,'')),selector==='.main-nav'&&name==='privacidade'?[]:[origin+'/'+name]);
+    }
+    const demos=await page.locator('a[href*="demo="]').evaluateAll(els=>els.map(a=>a.href));
+    assert.deepEqual(demos,Array({conheca:2,ferramentas:1,aprender:1,guia:2,sobre:2}[name]||0).fill(origin+'/?demo=1'));
+    if(name==='aprender'){
+      const lessons=await page.locator('.learn-index a').evaluateAll(els=>els.map(a=>document.getElementById(a.hash.slice(1))?.id));
+      assert.deepEqual(lessons,['salario','cartao','dividas','familia']);
+    }
     assert.equal(await page.locator('.fourj-consent-banner').isVisible(),true);
     assert.deepEqual(await page.evaluate(()=>window.FourJConsent.getState()),{ready:false,adsAllowed:false,source:'4j-preferences'});
     await page.locator('.fourj-consent-banner [data-consent-action=customize]').click();
@@ -93,7 +112,14 @@ const server=http.createServer((req,res)=>{
     results.push({case:'storage disabled is explained and remains safe',passed:true});await ctx.close();
   }
   {
-    const ctx=await context(320),page=await ctx.newPage();await page.goto(origin+'/index.html',{waitUntil:'networkidle'});
+    const ctx=await context(320),page=await ctx.newPage();
+    await page.goto(origin+'/404.html',{waitUntil:'networkidle'});await fit(page,320,'404');
+    assert.equal(await page.locator('a[href="/?entrar=1"]').count(),1);
+    await page.getByRole('link',{name:'Aprender',exact:true}).click();
+    await page.waitForURL(origin+'/aprender');
+    await page.locator('.fourj-consent-banner [data-consent-action=reject]').click();
+    await page.locator('.main-nav .button').click();
+    await page.waitForURL(origin+'/?entrar=1');
     await page.locator('#auth-form').waitFor();await fit(page,320,'app login');
     assert.equal(await page.locator('.auth-public-links a').count(),5);
     assert.equal(await page.locator('.auth-open-access a').count(),2);

@@ -18,6 +18,8 @@ for(const mode of modes)test('isolated build reproduces explicit Pix mode '+JSON
  const temporaryRoot=fs.realpathSync(os.tmpdir()),temporary=fs.mkdtempSync(path.join(temporaryRoot,'4j-pilot-build-'));
  try{
   for(const dir of ['source','frontend'])fs.cpSync(path.join(root,dir),path.join(temporary,dir),{recursive:true});
+  fs.mkdirSync(path.join(temporary,'public'));
+  fs.copyFileSync(path.join(root,'public/ferramentas-core.js'),path.join(temporary,'public/ferramentas-core.js'));
   fs.mkdirSync(path.join(temporary,'privacy'));for(const name of ['apply-privacy.cjs','email-privacy.js'])fs.copyFileSync(path.join(root,'privacy',name),path.join(temporary,'privacy',name));
   fs.copyFileSync(path.join(root,'build.cjs'),path.join(temporary,'build.cjs'));
   fs.writeFileSync(path.join(temporary,'frontend/monetization-build.json'),JSON.stringify(mode));

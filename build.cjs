@@ -25,6 +25,21 @@ const authIntro='<p>Entre para acessar as finanças da sua família.</p>';
 replaceOnce(authIntro,authIntro+'<nav class="auth-open-access" aria-label="Explore sem cadastro"><a href="conheca.html">Conhecer o 4J</a><span aria-hidden="true">·</span><a href="ferramentas.html">Calcular sem cadastro</a></nav>');
 const storyIntro='<p>Organize o presente e construa o futuro de quem você ama.</p>';
 replaceOnce(storyIntro,storyIntro+'<nav class="auth-discover-links" aria-label="Explore sem cadastro"><a href="conheca.html">Conhecer o 4J →</a><a href="ferramentas.html">Calcular sem cadastro →</a></nav>');
+// The same URL still restores authenticated sessions and existing app links.
+const homeFile=name=>fs.readFileSync(path.join(base,'frontend','home.'+name),'utf8');
+const homeHead=`<link rel="canonical" href="https://4jfinance.com.br/">
+<style>${homeFile('css')}</style>
+<script>
+(() => {
+  const query = new URLSearchParams(location.search);
+  const appEntry = ['entrar','demo','mode','oobCode','apiKey','continueUrl'].some(k=>query.has(k))
+    || (location.hash && location.hash!=='#simuladores')
+    || navigator.standalone || window.matchMedia?.('(display-mode: standalone)').matches;
+  if (!appEntry) document.documentElement.setAttribute('data-home','');
+})();
+</script>`;
+replaceOnce('</head>',homeHead+'\n</head>');
+replaceOnce('<body>','<body>\n'+homeFile('html')+'\n<script>\n'+fs.readFileSync(path.join(base,'public/ferramentas-core.js'),'utf8')+'\n'+homeFile('js')+'\n</script>');
 let inlineScripts=0;for(const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){if(match[2].trim()){new vm.Script(match[2]);inlineScripts++;}}
 if(/adsbygoogle\.js/.test(html))throw new Error('AdSense script must not execute in the private finance application');
 if(JSON.stringify(embeddedConfig(html))!==JSON.stringify(monetizationConfig)||monetizationConfig.adsEnabled!==false)throw new Error('Pix must match the reviewed build mode and ads must remain disabled');

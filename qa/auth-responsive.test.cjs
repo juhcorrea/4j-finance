@@ -1,7 +1,8 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium}=require('playwright');
-const base=path.resolve(__dirname,'..'),pub=path.join(base,'public'),qa=path.join(base,'qa');
+const base=path.resolve(__dirname,'..'),pub=path.join(base,'public'),qa=process.env.FOURJ_QA_OUT||__dirname;
+fs.mkdirSync(qa,{recursive:true});
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://127.0.0.1');
  const file=path.resolve(pub,'.'+decodeURIComponent(url.pathname==='/'?'/index.html':url.pathname));
@@ -27,8 +28,9 @@ const server=http.createServer((req,res)=>{
     if(url.origin===origin||['fonts.googleapis.com','fonts.gstatic.com','www.gstatic.com'].includes(url.hostname))return route.continue();
     return route.abort();
    });
-   await page.goto(origin+'/index.html',{waitUntil:'networkidle'});
+   await page.goto(origin+'/?entrar=1',{waitUntil:'networkidle'});
    await page.locator('#auth-form').waitFor({state:'visible',timeout:15000});
+   assert.equal(await page.locator('#fourj-home').isVisible(),false,'Login hides the public homepage');
    await page.evaluate(()=>document.fonts.ready);
    const themeToggle=page.locator('#auth .auth-theme-toggle[data-action="theme"]');
    const assertTheme=async expected=>{
